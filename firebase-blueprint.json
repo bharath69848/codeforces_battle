@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the Codeforces Duel platform",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "codeforcesHandle": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "wins": { "type": "number" },
+            "losses": { "type": "number" },
+            "totalMatches": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "isVerified", "stats", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "A duel between two users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "active", "finished"] },
+        "difficulty": { "type": "number" },
+        "problem": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "contestId": { "type": "number" },
+            "index": { "type": "string" },
+            "rating": { "type": "number" }
+          }
+        },
+        "participants": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "winnerId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["status", "difficulty", "participants", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles"
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Stores match instances"
+    }
+  }
+}

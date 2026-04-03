@@ -1,0 +1,14 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-pixel: "VT323", monospace;
+}
+
+body {
+  font-family: "VT323", monospace;
+  background-color: #0d1117;
+  background-image: radial-gradient(#21262d 2px, transparent 2px);
+  background-size: 32px 32px;
+  color: #ffffff;
+}

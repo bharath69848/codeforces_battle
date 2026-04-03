@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches auth.uid)
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - email: string (required, immutable)
+    //   - displayName: string (optional)
+    //   - codeforcesHandle: string (optional)
+    //   - isVerified: boolean (required)
+    //   - stats: map (required)
+    //     - wins: number
+    //     - losses: number
+    //     - totalMatches: number
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // Collection: matches
+    // Document ID: {matchId}
+    // Fields:
+    //   - status: string (required, 'waiting', 'active', 'finished')
+    //   - difficulty: number (required)
+    //   - problem: map (optional)
+    //   - participants: list of strings (required, max 2)
+    //   - winnerId: string (optional)
+    //   - startTime: timestamp (optional)
+    //   - endTime: timestamp (optional)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUser(data) {
+      return data.uid is string &&
+             data.email is string &&
+             data.isVerified is bool &&
+             data.stats is map &&
+             data.stats.keys().hasAll(['wins', 'losses', 'totalMatches']) &&
+             data.stats.wins is number && data.stats.wins >= 0 &&
+             data.stats.losses is number && data.stats.losses >= 0 &&
+             data.stats.totalMatches is number && data.stats.totalMatches >= 0 &&
+             data.createdAt is timestamp &&
+             (!('displayName' in data) || data.displayName is string) &&
+             (!('codeforcesHandle' in data) || data.codeforcesHandle is string);
+    }
+
+    function isValidMatch(data) {
+      return data.status in ['waiting', 'active', 'finished'] &&
+             data.difficulty is number && data.difficulty >= 800 && data.difficulty <= 3500 &&
+             data.participants is list && data.participants.size() > 0 && data.participants.size() <= 2 &&
+             data.createdAt is timestamp &&
+             (!('problem' in data) || data.problem is map) &&
+             (!('winnerId' in data) || data.winnerId is string) &&
+             (!('startTime' in data) || data.startTime is timestamp) &&
+             (!('endTime' in data) || data.endTime is timestamp);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Anyone authenticated can read user profiles
+      allow read: if isAuthenticated();
+      
+      // Only owner can create their profile
+      allow create: if isOwner(userId) && 
+                    hasRequiredFields(['uid', 'email', 'isVerified', 'stats', 'createdAt']) &&
+                    isValidUser(request.resource.data) &&
+                    request.resource.data.uid == request.auth.uid &&
+                    request.resource.data.isVerified == false &&
+                    request.resource.data.stats.wins == 0 &&
+                    request.resource.data.stats.losses == 0 &&
+                    request.resource.data.stats.totalMatches == 0;
+                    
+      // Owner can update everything except immutable fields.
+      // Others can only update stats.
+      allow update: if isAuthenticated() &&
+                    isValidUser(request.resource.data) &&
+                    areImmutableFieldsUnchanged(['uid', 'email', 'createdAt']) &&
+                    (isOwner(userId) || areImmutableFieldsUnchanged(['codeforcesHandle', 'displayName', 'isVerified']));
+    }
+
+    match /matches/{matchId} {
+      // Anyone authenticated can read matches
+      allow read: if isAuthenticated();
+      
+      // Any authenticated user can create a match
+      allow create: if isAuthenticated() &&
+                    hasRequiredFields(['status', 'difficulty', 'participants', 'createdAt']) &&
+                    isValidMatch(request.resource.data) &&
+                    request.resource.data.status == 'waiting' &&
+                    request.resource.data.participants.size() == 1 &&
+                    request.resource.data.participants[0] == request.auth.uid;
+                    
+      // Any authenticated user can update a match (to join, start, or finish)
+      // For simplicity in this prototype, any authenticated user can update any match
+      // In a real app, we would restrict this to participants or specific state transitions
+      allow update: if isAuthenticated() &&
+                    isValidMatch(request.resource.data) &&
+                    areImmutableFieldsUnchanged(['difficulty', 'createdAt']);
+    }
+  }
+}

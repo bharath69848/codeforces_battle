@@ -1,0 +1,5 @@
+{
+  "name": "Codeforces Duel",
+  "description": "A real-time coding duel platform using Codeforces problems.",
+  "requestFramePermissions": []
+}
